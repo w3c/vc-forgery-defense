@@ -10,8 +10,8 @@ mermaid:
 
 vocab:
   - id: fd
-    value: https://www.w3.org/ns/credentials/forgeryDefense#
-    context: https://www.w3.org/ns/credentials/forgeryDefense/v1.0rc1
+    value: https://www.w3.org/ns/credentials/forgery-defense#
+    context: https://www.w3.org/ns/credentials/forgery-defense/v1rc1
 
 prefix:
   - id: cred
@@ -35,11 +35,11 @@ class:
   - id: WitnessListCredential
     label: Witness list credential class
     upper_value: cred:VerifiableCredential
-    defined_by: https://www.w3.org/TR/vc-forgery-defense-1.0/#witness-list-credential
+    defined_by: hhttp://localhost:8001/LocalData/github/VC/vc-forgery-defense/#witness-list-credential
 
   - id: WitnessList
     label: Witness list credential subject class
-    defined_by: https://www.w3.org/TR/vc-forgery-defense-1.0/#witness-list-credential
+    defined_by: https://www.w3.org/TR/vc-forgery-defense-1.0/#dfn-witnesslist
     context: none
 
   - id: WitnessListEntry
@@ -51,25 +51,25 @@ class:
 property:
   - id: witnessSeed
     label: Witness seed
-    defined_by: https://www.w3.org/TR/vc-forgery-defense-1.0/#witness-list-properties
+    defined_by: https://www.w3.org/TR/vc-forgery-defense-1.0/#dfn-witnessseed
     domain: WitnessList
     range: xsd:string
 
   - id: witnessLength
-    label: Witness witness
-    defined_by: https://www.w3.org/TR/vc-forgery-defense-1.0/#witness-list-properties
+    label: Witness length
+    defined_by: https://www.w3.org/TR/vc-forgery-defense-1.0/#dfn-witnesslength
     domain: WitnessList
     range: xsd:positiveInteger
 
   - id: witnessCount
     label: Witness count
-    defined_by: https://www.w3.org/TR/vc-forgery-defense-1.0/#witness-list-properties
+    defined_by: https://www.w3.org/TR/vc-forgery-defense-1.0/#dfn-witnesscount
     domain: WitnessList
     range: xsd:positiveInteger
 
   - id: encodedWitnesses
     label: Encoded witnesses
-    defined_by: https://www.w3.org/TR/vc-forgery-defense-1.0/#witness-list-properties
+    defined_by: https://www.w3.org/TR/vc-forgery-defense-1.0/#dfn-encodedwitnesses
     domain: WitnessList
     range: sec:multibase
 
@@ -81,13 +81,13 @@ property:
 
   - id: witnessListCredential
     label: pointer to a witness list credential
-    defined_by: https://www.w3.org/TR/vc-forgery-defense-1.0/#witness-list-entry
+    defined_by: https://www.w3.org/TR/vc-forgery-defense-1.0/#dfn-witnesslistcredential
     domain: WitnessListEntry
     range: WitnessListCredential
 
   - id: witnessIndex
     label: Witness index in a witness list credential
-    defined_by: https://www.w3.org/TR/vc-forgery-defense-1.0/#witness-list-entry
+    defined_by: https://www.w3.org/TR/vc-forgery-defense-1.0/#dfn-witnessindex
     domain: WitnessListEntry
     range: xsd:positiveInteger
 
