@@ -162,7 +162,7 @@
     of a witness list that the issuer publishes alongside their
     credentials. For each credential issued, the issuer computes a short
     cryptographic witness derived from a random seed and the credential's
-    position in the list. A verifier who fetches the list can confirm that 
+    position in the list. A verifier who fetches the list can confirm that
     the witness of the credential they are verifying matches the witness
     published by the issuer.
   </p>
@@ -259,7 +259,7 @@
 
     <dt><dfn class="export">witness list</dfn></dt>
     <dd>
-      An ordered sequence of <a>witnesses</a> 
+      An ordered sequence of <a>witnesses</a>
       packed into a contiguous bit array and encoded as a multibase string.
     </dd>
 
@@ -348,7 +348,7 @@
       A <a>witness list credential</a> is a
       <a data-cite="VC-DATA-MODEL-2.0#dfn-verifiable-credential">verifiable
       credential</a> whose <code>credentialSubject</code> is of type
-      <code>WitnessList</code> and carries the <a>witness list</a> properties
+      <dfn class="export"><code>WitnessList</code></dfn> and carries the <a>witness list</a> properties
       (<code>witnessSeed</code>, <code>witnessLength</code>,
       <code>witnessCount</code>, and <code>encodedWitnesses</code>) directly. Issuers SHOULD use a
       separate key pair — and MAY use a post-quantum signature scheme — to
@@ -365,7 +365,7 @@
 {
   "@context": [
     "https://www.w3.org/ns/credentials/v2",
-    "https://w3id.org/vc-forgery-defense/v1rc1"
+    "https://www.w3.org/ns/credentials/forgery-defense/v1rc1"
   ],
   "id": "https://issuer.example/witnesses/1",
   "type": ["VerifiableCredential", "WitnessListCredential"],
@@ -426,7 +426,7 @@ encoded and transmitted as bytes.
           <a>encoded witnesses</a> value.
           Noting that group privacy depends on sufficiently large
           <a>witnessCount</a>, implementations MUST choose a value
-          greater than or equal to 131072. 
+          greater than or equal to 131072.
         </dd>
 
         <dt><dfn class="export">encodedWitnesses</dfn></dt>
@@ -481,7 +481,7 @@ encoded and transmitted as bytes.
 {
   "@context": [
     "https://www.w3.org/ns/credentials/v2",
-    "https://w3id.org/vc-forgery-defense/v1rc1"
+    "https://www.w3.org/ns/credentials/forgery-defense/v1rc1"
   ],
   "id": "https://issuer.example/credentials/1234",
   "type": ["VerifiableCredential", "ExampleDegreeCredential"],
@@ -873,7 +873,7 @@ track how many witnesses are "real" and how many VCs are being issued by trackin
 what witness values change over time. To address this, issuers MUST regenerate
 the random witness seed each time they update a <a>WitnessListCredential</a>.
     </p>
- 
+
   </section>
 
   <section id="rollback">
