@@ -211,17 +211,22 @@
   <section id="usage-overview" class="informative">
     <h3>Usage Overview</h3>
     <p>
-      At [=verifiable credential=] issuance time, an <a>issuer</a> uses the credential data
+      At [=verifiable credential=] issuance time, after securing the
+      credential, an <a>issuer</a> computes a <a>credential hash</a> over the
+      secured credential — a SHA-256 digest of the
+      credential's RDFC-1.0 canonical form, using the same canonicalization and
+      hash function as Data Integrity cryptosuites such as
+      <code>ecdsa-rdfc-2019</code> [[VC-DI-ECDSA]] — and uses it
       to create a cryptographic witness. A set of these witnesses are combined with a random
       seed, packed into an array, and published together as a <a>witness list credential</a>.
-      This credential is signed — optionally with a post-quantum algorithm — and
+      This credential is signed — optionally with a quantum-resistant algorithm — and
       published for verifiers to access.
     </p>
     <p>
       At verification time, a <a>verifier</a> obtains the
       <a>witness list credential</a>, re-derives the witness for the
       credential they are verifying using the published random
-      seed and the credential data, and compares it to the value stored at the
+      seed and the <a>credential hash</a>, and compares it to the value stored at the
       credential's witness index. A mismatch indicates that the credential was
       not issued by the claimed party.
     </p>
@@ -248,12 +253,26 @@
     [[VC-DATA-MODEL-2.0]] are used with the meanings defined there.
   </p>
   <dl class="termlist">
+    <dt><dfn class="export">credential hash</dfn></dt>
+    <dd>
+      A 32-byte value that commits to the contents of a protected
+      <a>verifiable credential</a>, including its proofs. It is the SHA-256
+      [[FIPS-180-4]] digest of the canonical N-Quads serialization, produced
+      by the RDF Dataset Canonicalization algorithm (RDFC-1.0) [[RDF-CANON]],
+      of the credential as a
+      <a data-cite="VC-DATA-INTEGRITY#dfn-secured-data-document">secured
+      data document</a> [[VC-DATA-INTEGRITY]]. The credential hash
+      is computed using the algorithm in Section
+      <a href="#compute-credential-hash"></a>.
+    </dd>
+
     <dt><dfn class="export">witness</dfn></dt>
     <dd>
       A fixed-length sequence of pseudorandom bits derived from a
-      <a>witness seed</a> and a credential hash by computing
+      <a>witness seed</a> and a <a>credential hash</a> by computing
       <code>SHA-256(seedBytes || credentialHash)</code>, where
-      <em>seedBytes</em> is the UTF-8 encoding of the <a>witness seed</a>, and
+      <em>seedBytes</em> is the UTF-8 encoding of the <a>witness seed</a> and
+      <em>credentialHash</em> is the 32-byte <a>credential hash</a>, and
       taking the most significant <a>witness length</a> bits of the output.
     </dd>
 
@@ -380,7 +399,7 @@
   },
   "proof": {
     "type": "DataIntegrityProof",
-    "cryptosuite": "eddsa-rdfc-2022",
+    "cryptosuite": "ecdsa-rdfc-2019",
     "comment": "MAY use a post-quantum cryptosuite here",
     "verificationMethod": "did:example:issuer#pq-key-1",
     "proofPurpose": "assertionMethod",
@@ -481,7 +500,8 @@ encoded and transmitted as bytes.
 {
   "@context": [
     "https://www.w3.org/ns/credentials/v2",
-    "https://w3id.org/vc-forgery-defense/v1rc1"
+    "https://w3id.org/vc-forgery-defense/v1rc1",
+    "https://www.w3.org/ns/credentials/examples/v2"
   ],
   "id": "https://issuer.example/credentials/1234",
   "type": ["VerifiableCredential", "ExampleDegreeCredential"],
@@ -505,7 +525,14 @@ encoded and transmitted as bytes.
     "id": "did:example:holder",
     "degree": {"type": "BachelorDegree", "name": "Computer Science"}
   },
-  "proof": { ... }
+  "proof": {
+    "type": "DataIntegrityProof",
+    "cryptosuite": "ecdsa-rdfc-2019",
+    "created": "2024-01-15T00:00:00Z",
+    "verificationMethod": "did:example:issuer#key-1",
+    "proofPurpose": "assertionMethod",
+    "proofValue": "z581k6hZKGKrTTb7nKTqjVZKUzUg8jfxbZhYbWVejhE7xVJacTewgZo4rcvJ5vv5jGKmnohBWUtd87CKqQg6yqibV"
+  }
 }
     </pre>
   </section>
@@ -514,19 +541,179 @@ encoded and transmitted as bytes.
 <section id="algorithms">
   <h2>Algorithms</h2>
 
+  <section id="compute-credential-hash">
+    <h3>Compute Credential Hash</h3>
+    <p>
+      The following algorithm computes the <a>credential hash</a> of a
+      protected <a>verifiable credential</a> that is secured with one or more
+      Data Integrity proofs [[VC-DATA-INTEGRITY]]. <a>Issuers</a> use it,
+      after adding every proof the credential will carry, to produce the
+      inputs to <a href="#generate-witness-list">Generate Witness List</a>,
+      and <a>verifiers</a> use it in
+      <a href="#verify-witness">Verify a Credential Witness</a>. Issuers and
+      verifiers MUST compute credential hashes using this algorithm. Because
+      the credential hash covers the credential's proofs as well as its
+      claims, it binds a <a>witness</a> to the credential exactly as the
+      issuer secured it.
+    </p>
+    <p>
+      The input to this algorithm is a <a>verifiable credential</a>
+      (<em>credential</em>) expressed in JSON-LD as described in
+      [[[VC-DATA-MODEL-2.0]]], with its proofs in its <code>proof</code>
+      property. When the credential is part of a
+      <a data-cite="VC-DATA-MODEL-2.0#dfn-verifiable-presentation">verifiable
+      presentation</a>, <em>credential</em> is the credential itself, with its
+      own proofs; proofs on the presentation are not part of the input. A
+      credential that was transmitted in another encoding that losslessly
+      represents JSON-LD, such as
+      <a href="https://www.w3.org/TR/cbor-ld-10/">CBOR-LD</a>, is first decoded
+      to JSON-LD. The output is a 32-byte <a>credential hash</a>, or an error.
+      Whenever this algorithm encodes strings, it MUST use UTF-8 encoding
+      [[INFRA]].
+    </p>
+    <ol class="algorithm">
+      <li>
+        If <em>credential</em> does not have a <code>proof</code> property,
+        return an error.
+      </li>
+      <li>
+        Let <em>securedCredential</em> be <em>credential</em>, which is a
+        <a data-cite="VC-DATA-INTEGRITY#dfn-secured-data-document">secured
+        data document</a> [[VC-DATA-INTEGRITY]] with no properties removed,
+        added, or changed.
+      </li>
+      <li>
+        Let <em>dataset</em> be the RDF dataset produced by applying the
+        <a data-cite="JSON-LD11-API#deserialize-json-ld-to-rdf-algorithm">Deserialize
+        JSON-LD to RDF Algorithm</a> [[JSON-LD11-API]] to
+        <em>securedCredential</em>, with the base URL set to
+        <code>null</code>. As described in
+        <a data-cite="VC-DATA-INTEGRITY#proof-graphs">Proof Graphs</a>
+        [[VC-DATA-INTEGRITY]], each proof is expressed as a separate named
+        graph, which <em>dataset</em> includes. As required by
+        <a data-cite="VC-DATA-INTEGRITY#securing-data-losslessly">Securing
+        Data Losslessly</a> in [[VC-DATA-INTEGRITY]], if any data would be
+        dropped during this conversion, in the credential or in any of its
+        proofs — for example, because a property or type is not defined by any
+        JSON-LD context in effect, or because a value is a relative URL — an
+        error MUST be raised, which SHOULD be
+        <a data-cite="VC-DATA-INTEGRITY#processing-errors"><code>DATA_LOSS_DETECTION_ERROR</code></a>,
+        and this algorithm MUST terminate.
+      </li>
+      <li>
+        Let <em>canonicalDocument</em> be the
+        <a data-cite="RDF-CANON#dfn-serialized-canonical-form">serialized
+        canonical form</a> (canonical N-Quads) of the result of applying the
+        <a data-cite="RDF-CANON#canon-algorithm">RDFC-1.0 canonicalization
+        algorithm</a> [[RDF-CANON]] to <em>dataset</em>, using SHA-256 as the
+        RDFC-1.0 <a data-cite="RDF-CANON#dfn-hash-algorithm">hash
+        algorithm</a> (its default). If canonicalization is aborted, for
+        example because the implementation detected a
+        <a data-cite="RDF-CANON#dataset-poisoning">poisoned dataset</a>,
+        return an error.
+      </li>
+      <li>
+        Let <em>credentialHash</em> be the result of applying SHA-256
+        [[FIPS-180-4]] to the UTF-8 encoding of <em>canonicalDocument</em>.
+      </li>
+      <li>Return <em>credentialHash</em>.</li>
+    </ol>
+    <p>
+      The <a>credential hash</a> is the raw 32-byte SHA-256 output. It is
+      concatenated, as bytes, after <em>seedBytes</em> when computing a
+      <a>witness</a>, and MUST NOT be hex-, base64-, or multibase-encoded
+      first. Hexadecimal is used in this specification only to display
+      credential hashes.
+    </p>
+
+    <section id="credential-hash-example" class="informative">
+      <h4>Example</h4>
+      <p>
+        The following example shows the intermediate values and the result of
+        computing the hash of the credential
+        in the example titled "Credential with explicit Witness List Entry
+        alongside Bitstring Status" in Section
+        <a href="#witness-list-entry"></a>. It then shows the 128-bit
+        <a>witness</a> derived from that hash and the <code>witnessSeed</code>
+        in the example in Section <a href="#witness-list-credential"></a>.
+      </p>
+      <p>
+        The proof in that example was created using <code>ecdsa-rdfc-2019</code>
+        [[VC-DI-ECDSA]] with the P-256 key pair published in the test vectors
+        of that specification (public key
+        <code>zDnaepBuvsQ8cpsWrVKw8fbpGpvPeNSjVPTWoq6cRqaYzBKVP</code>), which
+        the example assumes is identified by
+        <code>did:example:issuer#key-1</code>. Like the test vectors in
+        [[VC-DI-ECDSA]], the signature was generated using deterministic ECDSA
+        [[RFC6979]], so the proof can be reproduced from that key pair. In the
+        canonical N-Quads below, the proof's statements are the ones in the
+        named graph <code>_:c14n0</code>.
+      </p>
+      <pre class="example nohighlight" title="Credential hash and witness for an example credential">
+<span class="comment"># Canonical N-Quads (RDFC-1.0 with SHA-256) of the credential, including its proof</span>
+&lt;did:example:holder&gt; &lt;https://www.w3.org/ns/credentials/examples#degree&gt; _:c14n3 .
+&lt;https://issuer.example/credentials/1234&gt; &lt;http://www.w3.org/1999/02/22-rdf-syntax-ns#type&gt; &lt;https://www.w3.org/2018/credentials#VerifiableCredential&gt; .
+&lt;https://issuer.example/credentials/1234&gt; &lt;http://www.w3.org/1999/02/22-rdf-syntax-ns#type&gt; &lt;https://www.w3.org/ns/credentials/examples#ExampleDegreeCredential&gt; .
+&lt;https://issuer.example/credentials/1234&gt; &lt;https://w3id.org/security#proof&gt; _:c14n0 .
+&lt;https://issuer.example/credentials/1234&gt; &lt;https://www.w3.org/2018/credentials#credentialStatus&gt; &lt;https://issuer.example/status/1#94567&gt; .
+&lt;https://issuer.example/credentials/1234&gt; &lt;https://www.w3.org/2018/credentials#credentialStatus&gt; _:c14n1 .
+&lt;https://issuer.example/credentials/1234&gt; &lt;https://www.w3.org/2018/credentials#credentialSubject&gt; &lt;did:example:holder&gt; .
+&lt;https://issuer.example/credentials/1234&gt; &lt;https://www.w3.org/2018/credentials#issuer&gt; &lt;did:example:issuer&gt; .
+&lt;https://issuer.example/credentials/1234&gt; &lt;https://www.w3.org/2018/credentials#validFrom&gt; "2024-01-15T00:00:00Z"^^&lt;http://www.w3.org/2001/XMLSchema#dateTime&gt; .
+&lt;https://issuer.example/status/1#94567&gt; &lt;http://www.w3.org/1999/02/22-rdf-syntax-ns#type&gt; &lt;https://www.w3.org/ns/credentials/status#BitstringStatusListEntry&gt; .
+&lt;https://issuer.example/status/1#94567&gt; &lt;https://www.w3.org/ns/credentials/status#statusListCredential&gt; &lt;https://issuer.example/status/1&gt; .
+&lt;https://issuer.example/status/1#94567&gt; &lt;https://www.w3.org/ns/credentials/status#statusListIndex&gt; "94567" .
+&lt;https://issuer.example/status/1#94567&gt; &lt;https://www.w3.org/ns/credentials/status#statusPurpose&gt; "revocation" .
+_:c14n1 &lt;http://www.w3.org/1999/02/22-rdf-syntax-ns#type&gt; &lt;https://w3id.org/vc-forgery-defense#WitnessListEntry&gt; .
+_:c14n1 &lt;https://w3id.org/vc-forgery-defense#witnessIndex&gt; "94567"^^&lt;http://www.w3.org/2001/XMLSchema#integer&gt; .
+_:c14n1 &lt;https://w3id.org/vc-forgery-defense#witnessListCredential&gt; &lt;https://issuer.example/witnesses/1&gt; .
+_:c14n2 &lt;http://purl.org/dc/terms/created&gt; "2024-01-15T00:00:00Z"^^&lt;http://www.w3.org/2001/XMLSchema#dateTime&gt; _:c14n0 .
+_:c14n2 &lt;http://www.w3.org/1999/02/22-rdf-syntax-ns#type&gt; &lt;https://w3id.org/security#DataIntegrityProof&gt; _:c14n0 .
+_:c14n2 &lt;https://w3id.org/security#cryptosuite&gt; "ecdsa-rdfc-2019"^^&lt;https://w3id.org/security#cryptosuiteString&gt; _:c14n0 .
+_:c14n2 &lt;https://w3id.org/security#proofPurpose&gt; &lt;https://w3id.org/security#assertionMethod&gt; _:c14n0 .
+_:c14n2 &lt;https://w3id.org/security#proofValue&gt; "z581k6hZKGKrTTb7nKTqjVZKUzUg8jfxbZhYbWVejhE7xVJacTewgZo4rcvJ5vv5jGKmnohBWUtd87CKqQg6yqibV"^^&lt;https://w3id.org/security#multibase&gt; _:c14n0 .
+_:c14n2 &lt;https://w3id.org/security#verificationMethod&gt; &lt;did:example:issuer#key-1&gt; _:c14n0 .
+_:c14n3 &lt;http://www.w3.org/1999/02/22-rdf-syntax-ns#type&gt; &lt;https://www.w3.org/ns/credentials/examples#BachelorDegree&gt; .
+_:c14n3 &lt;https://schema.org/name&gt; "Computer Science" .
+
+<span class="comment"># Credential hash: SHA-256 of the UTF-8 encoded canonical N-Quads above (hex)</span>
+2fd6cd8e46de6457ea8d6d1e8fba0fe3398b90c6f59615fdbec18fe8cfec639c
+
+<span class="comment"># Witness: most significant 128 bits of SHA-256(seedBytes || credentialHash),</span>
+<span class="comment"># where seedBytes is the UTF-8 encoding of "26ea4078-968d-4d98-aba7-695610c0dfb6" (hex)</span>
+1017b9d93bbabe22a04b4191feae4ea8
+      </pre>
+    </section>
+
+    <div class="issue" title="Selectively disclosed credentials">
+      A credential secured with a selective disclosure cryptosuite, such as
+      <code>ecdsa-sd-2023</code> [[VC-DI-ECDSA]] or <code>bbs-2023</code>
+      [[VC-DI-BBS]], is usually presented as a derived credential that leaves
+      out the claims the holder did not disclose and carries a derived proof
+      in place of the issuer's base proof (see
+      <a data-cite="VC-DATA-INTEGRITY#selective-disclosure">Selective
+      Disclosure</a> in [[VC-DATA-INTEGRITY]]). A verifier cannot compute the
+      credential hash of the credential the issuer secured from a derived
+      credential, so the witness mechanism in this specification does not
+      support selectively disclosed credentials.
+    </div>
+  </section>
+
   <section id="generate-witness-list">
     <h3>Generate Witness List</h3>
     <p>
       The following algorithm generates a <a>witness list</a> for a set
-      of <em>N</em> credential hashes. Inputs: an array of <em>N</em> hashes,
-      in order of their desired <a>witnessIndex</a> values,
-      and the <a>witness length</a> <em>b</em> (default 128). Outputs: a
+      of <em>N</em> <a>credential hashes</a>. Inputs: an array of <em>N</em>
+      32-byte credential hashes, in order of their desired
+      <a>witnessIndex</a> values, each computed using
+      <a href="#compute-credential-hash">Compute Credential Hash</a> on the
+      credential, and the <a>witness length</a> <em>b</em> (default 128). Outputs: a
       <a>witness seed</a> and <a>encoded witnesses</a>.
     </p>
     <ol class="algorithm">
       <li>
-        Let <em>seed</em> be a string carrying at least 122 bits of min-entropy,
-        generated using a cryptographically secure random number generator; for
+        Let <em>seed</em> be a string generated using a cryptographically secure
+        random number generator carrying at least 122 bits of min-entropy; for
         example, 16 random bytes encoded as multibase-base64url [[MULTIBASE]],
         or a UUID v4 value [[RFC4122]]. See
         <a href="#seed-unpredictability"></a>.
@@ -574,7 +761,9 @@ encoded and transmitted as bytes.
     <ol class="algorithm">
       <li>
         Run <a href="#generate-witness-list">Generate Witness List</a>
-        with inputs <em>N</em> and <em>b</em>, producing <em>seed</em> and
+        with an array of <em>N</em> <a>credential hashes</a> (see
+        <a href="#compute-credential-hash"></a>) and the
+        <a>witness length</a> <em>b</em>, producing <em>seed</em> and
         <em>encodedWitnesses</em>.
       </li>
       <li>
@@ -606,8 +795,9 @@ encoded and transmitted as bytes.
     <h3>Verify a Credential Witness</h3>
     <p>
       The following algorithm verifies that a given credential's witness
-      is valid. Inputs: the resolved <a>witness list credential</a>, a credential
-      hash, and the <a>witness index</a> <em>i</em>.
+      is valid. Inputs: the resolved <a>witness list credential</a>, the
+      <a>verifiable credential</a> being verified
+      (<em>credential</em>), and the <a>witness index</a> <em>i</em>.
     </p>
     <ol class="algorithm">
       <li>
@@ -647,7 +837,10 @@ encoded and transmitted as bytes.
         exactly as it appears in the credential.
       </li>
       <li>
-        Let <em>msg</em> be the input credential hash.
+        Let <em>msg</em> be the 32-byte <a>credential hash</a> that results
+        from running <a href="#compute-credential-hash">Compute Credential
+        Hash</a> with <em>credential</em> as input.
+        If that algorithm returns an error, return an error.
       </li>
       <li>
         Let <em>hash</em> be SHA-256 [[FIPS-180-4]] of
@@ -703,7 +896,8 @@ encoded and transmitted as bytes.
 //      "https://issuer.example/witnesses/1" }
 
 // Witness index = 94567 (same as status list index)
-// Run: Verify a Credential Witness with i = 94567
+// Run: Verify a Credential Witness with the protected credential
+//      (hashed using Compute Credential Hash) and i = 94567
     </pre>
   </section>
 
@@ -738,7 +932,8 @@ encoded and transmitted as bytes.
         <li>Dereference that URL to obtain the witness list credential.</li>
         <li>
           Run <a href="#verify-witness">Verify a Credential Witness</a>
-          using the value of <code>witnessIndex</code> as <em>i</em>.
+          using the protected credential as <em>credential</em> and the value
+          of <code>witnessIndex</code> as <em>i</em>.
         </li>
       </ol>
     </section>
@@ -831,6 +1026,53 @@ probability is approximately 2.9 × 10<sup>−39</sup>.
 Witnesses SHOULD be computed in a way that is generally collision resistant,
 but they MUST be computed in a way that is second-preimage resistant.
 
+    </p>
+  </section>
+
+  <section id="credential-hash-scope">
+    <h3>Data Covered by the Credential Hash</h3>
+    <p>
+      The <a>credential hash</a> covers the RDF dataset expressed by the
+      protected credential, including its proofs (see
+      <a href="#compute-credential-hash"></a>). A successful witness check
+      therefore shows that the issuer issued this credential as it stands.
+      An attacker who holds a compromised signing key
+      cannot make a credential pass witness verification by signing new claims,
+      by adding a proof to a genuine credential, or by changing a genuine
+      proof's options.
+    </p>
+    <p>
+      The witness does not prevent copying. Anyone who has a genuine credential
+      can present an exact copy of it, which passes witness verification.
+      Credentials whose value depends on who presents them need to be bound to
+      their holder by other means.
+    </p>
+    <p>
+      Only data that survives conversion to RDF is covered by the credential
+      hash. For this reason, <a href="#compute-credential-hash">Compute
+      Credential Hash</a> raises an error rather than silently dropping
+      undefined terms or relative URLs, as required by
+      <a data-cite="VC-DATA-INTEGRITY#securing-data-losslessly">Securing Data
+      Losslessly</a> [[VC-DATA-INTEGRITY]]. The dataset also depends on the
+      contents of the JSON-LD contexts that the credential references. If an
+      attacker could cause a verifier to load a different context, they could
+      craft a credential whose JSON differs from a genuine credential but whose
+      RDF dataset, and so whose credential hash, is the same. Before relying on
+      a witness check, verifiers MUST validate the protected credential's
+      contexts as described in
+      <a data-cite="VC-DATA-INTEGRITY#context-validation">Context
+      Validation</a> [[VC-DATA-INTEGRITY]], or use an approach that provides
+      equivalent protection, and SHOULD use locally stored copies of known
+      contexts.
+    </p>
+    <p>
+      Canonicalizing an RDF dataset costs more than hashing a byte string, and
+      an attacker can craft credentials that make RDFC-1.0 consume excessive
+      resources. Verifiers SHOULD use RDFC-1.0 implementations that limit this
+      as described in
+      <a data-cite="RDF-CANON#dataset-poisoning">Dataset Poisoning</a>
+      [[RDF-CANON]], and treat aborted canonicalization as a failed witness
+      verification.
     </p>
   </section>
 
