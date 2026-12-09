@@ -1,0 +1,47 @@
+{
+  "@context": {
+    "@protected": true,
+    "WitnessListCredential": {
+      "@context": {
+        "@protected": true,
+        "credentialSubject": {
+          "@context": {
+            "@protected": true,
+            "encodedWitnesses": {
+              "@id": "https://www.w3.org/ns/credentials/forgery-defense#encodedWitnesses",
+              "@type": "https://w3id.org/security#multibase"
+            },
+            "witnessCount": {
+              "@id": "https://www.w3.org/ns/credentials/forgery-defense#witnessCount",
+              "@type": "http://www.w3.org/2001/XMLSchema#positiveInteger"
+            },
+            "witnessLength": {
+              "@id": "https://www.w3.org/ns/credentials/forgery-defense#witnessLength",
+              "@type": "http://www.w3.org/2001/XMLSchema#positiveInteger"
+            },
+            "witnessSeed": {
+              "@id": "https://www.w3.org/ns/credentials/forgery-defense#witnessSeed",
+              "@type": "http://www.w3.org/2001/XMLSchema#string"
+            }
+          },
+          "@id": "https://w3.org/2018/credentials#credentialSubject"
+        }
+      },
+      "@id": "https://www.w3.org/ns/credentials/forgery-defense#WitnessListCredential"
+    },
+    "WitnessListEntry": {
+      "@context": {
+        "@protected": true,
+        "witnessIndex": {
+          "@id": "https://www.w3.org/ns/credentials/forgery-defense#witnessIndex",
+          "@type": "http://www.w3.org/2001/XMLSchema#positiveInteger"
+        },
+        "witnessListCredential": {
+          "@id": "https://www.w3.org/ns/credentials/forgery-defense#witnessListCredential",
+          "@type": "@id"
+        }
+      },
+      "@id": "https://www.w3.org/ns/credentials/forgery-defense#WitnessListEntry"
+    }
+  }
+}
